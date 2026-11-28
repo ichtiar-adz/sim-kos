@@ -2,7 +2,7 @@
 
 Prototipe antarmuka (*mobile-first*) dan dokumen Spesifikasi Kebutuhan Perangkat Lunak (SKPL) untuk **SIM-Kos**, sistem manajemen operasional kos berbasis web yang dirancang untuk mendigitalisasi pengelolaan kamar, siklus kontrak sewa, verifikasi pembayaran, pemantauan tunggakan, hingga pelaporan kerusakan fasilitas.
 
-🔗 **Live Demo Prototipe UI:** [https://ichtiar-adz.github.io/sim-kos/]([https://ichtiar-adz.github.io/sim-kos/])  
+🔗 **Live Demo Prototipe UI:** [Cek Prototipe](https://ichtiar-adz.github.io/sim-kos/)  
 📄 **Dokumen Spesifikasi (SKPL):** [Lihat Dokumen PDF](./docs/SKPL-SIM-Kos.pdf)
 
 ---

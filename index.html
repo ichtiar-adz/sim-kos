@@ -1,0 +1,739 @@
+html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-Kos — Sistem Informasi Manajemen Kos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-900 min-h-screen flex flex-col items-center justify-center p-0 sm:p-4 text-slate-800">
+
+  <!-- Top Demo Role Switcher (Untuk Presentasi) -->
+  <div class="w-full max-w-[410px] bg-slate-800/90 backdrop-blur border border-slate-700 sm:rounded-2xl p-2 mb-0 sm:mb-3 flex items-center justify-between gap-1.5 text-xs">
+    <span class="text-slate-400 font-medium pl-2">Mode Aktor:</span>
+    <div class="flex gap-1" id="role-switcher">
+      <button onclick="switchRole('pengelola')" data-role="pengelola" class="role-btn px-3 py-1.5 rounded-xl font-semibold transition">Pengelola</button>
+      <button onclick="switchRole('pemilik')" data-role="pemilik" class="role-btn px-3 py-1.5 rounded-xl font-semibold transition">Pemilik</button>
+      <button onclick="switchRole('penghuni')" data-role="penghuni" class="role-btn px-3 py-1.5 rounded-xl font-semibold transition">Penghuni</button>
+    </div>
+  </div>
+
+  <!-- Mobile App Frame -->
+  <div class="w-full max-w-[410px] h-[100dvh] sm:h-[780px] bg-slate-50 sm:rounded-[38px] sm:border-[8px] sm:border-slate-800 shadow-2xl flex flex-col overflow-hidden relative">
+    
+    <!-- Status Bar -->
+    <div class="bg-white px-6 pt-3 pb-2 flex items-center justify-between text-[11px] font-semibold text-slate-700 shrink-0">
+      <span>09:41</span>
+      <div class="hidden sm:block w-24 h-4 bg-slate-900 rounded-full"></div>
+      <div class="flex items-center gap-1.5">
+        <span>4G</span>
+        <div class="w-5 h-2.5 border border-slate-700 rounded-sm p-0.5 flex items-center">
+          <div class="w-full h-full bg-slate-800 rounded-[1px]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- App Header -->
+    <header id="app-header" class="bg-white px-5 py-3 border-b border-slate-100 flex items-center justify-between shrink-0"></header>
+
+    <!-- Main Scrollable Screen -->
+    <main id="app-main" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4"></main>
+
+    <!-- Bottom Navigation -->
+    <nav id="app-nav" class="bg-white border-t border-slate-200 px-2 py-2 flex justify-around items-center shrink-0"></nav>
+
+    <!-- Bottom Sheet Modal -->
+    <div id="modal-overlay" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 flex items-end" onclick="closeModal(event)">
+      <div id="modal-content" class="bg-white w-full rounded-t-3xl p-5 max-h-[85%] overflow-y-auto shadow-xl" onclick="event.stopPropagation()"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    // --- STATE & DUMMY DATA (Sesuai SKPL SIM-Kos) ---
+    const state = {
+      role: 'pengelola',
+      tab: 'dasbor',
+      roomFilter: 'Semua',
+      billFilter: 'Belum Lunas',
+      payTab: 'verifikasi',
+      rooms: [
+        { id: 'K01', nomor: 'A-01', lantai: 1, tipe: 'Standar Non-AC', tarif: 850000, status: 'Terisi', penghuni: 'Rizky Pratama', fasilitas: ['Kasur Single', 'Lemari', 'Meja Belajar'] },
+        { id: 'K02', nomor: 'A-02', lantai: 1, tipe: 'Deluxe AC', tarif: 1400000, status: 'Terisi', penghuni: 'Ichtiar Adzani', fasilitas: ['AC', 'Kasur Queen', 'Kamar Mandi Dalam', 'Wi-Fi'] },
+        { id: 'K03', nomor: 'A-03', lantai: 1, tipe: 'Standar Non-AC', tarif: 850000, status: 'Kosong', penghuni: null, fasilitas: ['Kasur Single', 'Lemari', 'Kipas Angin'] },
+        { id: 'K04', nomor: 'A-04', lantai: 1, tipe: 'Deluxe AC', tarif: 1400000, status: 'Perbaikan', penghuni: null, fasilitas: ['AC', 'Kasur Queen', 'Kamar Mandi Dalam'] },
+        { id: 'K05', nomor: 'B-01', lantai: 2, tipe: 'Deluxe AC', tarif: 1400000, status: 'Terisi', penghuni: 'Darmawan', fasilitas: ['AC', 'Kasur Queen', 'Kamar Mandi Dalam', 'Water Heater'] },
+        { id: 'K06', nomor: 'B-02', lantai: 2, tipe: 'Deluxe AC', tarif: 1400000, status: 'Kosong', penghuni: null, fasilitas: ['AC', 'Kasur Queen', 'Kamar Mandi Dalam'] },
+      ],
+      bills: [
+        { id: 'TGH-2026-11', periode: 'November 2026', kamar: 'A-02', penghuni: 'Ichtiar Adzani', nominal: 1400000, terbayar: 700000, jatuhTempo: '28 Nov 2026', status: 'Sebagian' },
+        { id: 'TGH-2026-10', periode: 'Oktober 2026', kamar: 'A-02', penghuni: 'Ichtiar Adzani', nominal: 1400000, terbayar: 1400000, jatuhTempo: '28 Okt 2026', status: 'Lunas' },
+        { id: 'TGH-2026-09', periode: 'September 2026', kamar: 'A-02', penghuni: 'Ichtiar Adzani', nominal: 1400000, terbayar: 1400000, jatuhTempo: '28 Sep 2026', status: 'Lunas' },
+      ],
+      payments: [
+        { id: 'PAY-03', idTagihan: 'TGH-2026-11', periode: 'November 2026', penghuni: 'Ichtiar Adzani', kamar: 'A-02', tanggal: '26 Nov 2026', nominal: 700000, metode: 'Transfer BCA', file: 'bukti_pelunasan_nov.jpg', status: 'Menunggu', alasan: '' },
+        { id: 'PAY-02', idTagihan: 'TGH-2026-11', periode: 'November 2026', penghuni: 'Ichtiar Adzani', kamar: 'A-02', tanggal: '15 Nov 2026', nominal: 700000, metode: 'Transfer BCA', file: 'bukti_dp_nov.jpg', status: 'Diterima', alasan: '' },
+        { id: 'PAY-01', idTagihan: 'TGH-2026-11', periode: 'November 2026', penghuni: 'Ichtiar Adzani', kamar: 'A-02', tanggal: '14 Nov 2026', nominal: 700000, metode: 'Transfer', file: 'struk_blur.jpg', status: 'Ditolak', alasan: 'Foto struk buram, nominal tidak terbaca' },
+      ],
+      arrears: [
+        { kamar: 'B-01', penghuni: 'Darmawan', periode: 'November 2026', nominal: 1400000, telat: 5 },
+      ],
+      complaints: [
+        { id: 'ADU-02', kamar: 'A-02', penghuni: 'Ichtiar Adzani', kategori: 'AC', deskripsi: 'AC kamar kurang dingin dan menetes air sejak kemarin sore.', tanggal: '27 Nov 2026', status: 'Diproses', catatan: 'Teknisi dijadwalkan cek jam 14.00 WIB' },
+        { id: 'ADU-01', kamar: 'A-01', penghuni: 'Rizky Pratama', kategori: 'Air', deskripsi: 'Keran wastafel kamar mandi bocor halus.', tanggal: '24 Nov 2026', status: 'Selesai', catatan: 'Seal keran sudah diganti baru' },
+      ],
+      tariffs: [
+        { id: 'TP-01', nama: 'Standar Non-AC', tarif: 850000 },
+        { id: 'TP-02', nama: 'Deluxe AC', tarif: 1400000 },
+      ]
+    };
+
+    const rp = (num) => 'Rp ' + num.toLocaleString('id-ID');
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function switchRole(role) {
+      state.role = role;
+      state.tab = role === 'penghuni' ? 'beranda' : 'dasbor';
+      render();
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      render();
+    }
+
+    function closeModal(e) {
+      if (!e || e.target.id === 'modal-overlay') {
+        document.getElementById('modal-overlay').classList.add('hidden');
+      }
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-content').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    // --- RENDER ENGINE ---
+    function render() {
+      // Update top role switcher buttons
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        const active = btn.dataset.role === state.role;
+        btn.className = `role-btn px-3 py-1.5 rounded-xl font-semibold transition ${active ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'}`;
+      });
+
+      const roleInfo = {
+        pengelola: { name: 'Aditya Prasetyo', badge: 'Pengelola Kos', color: 'bg-blue-50 text-blue-700' },
+        pemilik: { name: 'Bapak Hendra', badge: 'Pemilik Kos', color: 'bg-emerald-50 text-emerald-700' },
+        penghuni: { name: 'Ichtiar Adzani', badge: 'Kamar A-02', color: 'bg-indigo-50 text-indigo-700' }
+      }[state.role];
+
+      document.getElementById('app-header').innerHTML = `
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base tracking-tight text-slate-900">SIM-Kos</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${roleInfo.color}">${roleInfo.badge}</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Halo, ${roleInfo.name}</p>
+        </div>
+        <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700">
+          ${roleInfo.name.split(' ').map(w => w[0]).slice(0,2).join('')}
+        </div>
+      `;
+
+      renderNav();
+      renderScreen();
+    }
+
+    function renderNav() {
+      const menus = {
+        pengelola: [
+          { id: 'dasbor', label: 'Dasbor', icon: '📊' },
+          { id: 'kamar', label: 'Kamar', icon: '🚪' },
+          { id: 'bayar', label: 'Bayar', icon: '💳' },
+          { id: 'aduan', label: 'Aduan', icon: '🛠️' },
+        ],
+        pemilik: [
+          { id: 'dasbor', label: 'Dasbor', icon: '📈' },
+          { id: 'laporan', label: 'Laporan', icon: '📑' },
+          { id: 'pengaturan', label: 'Tarif', icon: '⚙️' },
+        ],
+        penghuni: [
+          { id: 'beranda', label: 'Beranda', icon: '🏠' },
+          { id: 'tagihan', label: 'Tagihan', icon: '🧾' },
+          { id: 'riwayat', label: 'Riwayat', icon: '🕒' },
+          { id: 'aduan', label: 'Aduan', icon: '🛠️' },
+        ]
+      }[state.role];
+
+      document.getElementById('app-nav').innerHTML = menus.map(m => {
+        const active = state.tab === m.id;
+        return `
+          <button onclick="switchTab('${m.id}')" class="flex flex-col items-center py-1 px-3 rounded-xl transition ${active ? 'text-blue-600 font-semibold' : 'text-slate-400 hover:text-slate-600'}">
+            <span class="text-base leading-none mb-1">${m.icon}</span>
+            <span class="text-[11px]">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderScreen() {
+      const main = document.getElementById('app-main');
+      if (state.role === 'pengelola') {
+        if (state.tab === 'dasbor') main.innerHTML = viewPengelolaDasbor();
+        if (state.tab === 'kamar') main.innerHTML = viewPengelolaKamar();
+        if (state.tab === 'bayar') main.innerHTML = viewPengelolaBayar();
+        if (state.tab === 'aduan') main.innerHTML = viewPengelolaAduan();
+      } else if (state.role === 'pemilik') {
+        if (state.tab === 'dasbor') main.innerHTML = viewPemilikDasbor();
+        if (state.tab === 'laporan') main.innerHTML = viewPemilikLaporan();
+        if (state.tab === 'pengaturan') main.innerHTML = viewPemilikTarif();
+      } else {
+        if (state.tab === 'beranda') main.innerHTML = viewPenghuniBeranda();
+        if (state.tab === 'tagihan') main.innerHTML = viewPenghuniTagihan();
+        if (state.tab === 'riwayat') main.innerHTML = viewPenghuniRiwayat();
+        if (state.tab === 'aduan') main.innerHTML = viewPenghuniAduan();
+      }
+    }
+
+    // ================= PENGELOLA VIEWS =================
+    function viewPengelolaDasbor() {
+      const terisi = state.rooms.filter(r => r.status === 'Terisi').length;
+      const menunggu = state.payments.filter(p => p.status === 'Menunggu').length;
+      const aduanBaru = state.complaints.filter(c => c.status !== 'Selesai').length;
+
+      return `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
+            <p class="text-[11px] text-slate-500">Okupansi Kamar</p>
+            <p class="text-xl font-bold text-slate-900 mt-1">${terisi}/${state.rooms.length}</p>
+            <span class="text-[10px] font-medium text-emerald-600">${Math.round((terisi/state.rooms.length)*100)}% terisi</span>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
+            <p class="text-[11px] text-slate-500">Pendapatan Nov</p>
+            <p class="text-base font-bold text-slate-900 mt-1.5">Rp 2.950.000</p>
+            <span class="text-[10px] font-medium text-blue-600">Terverifikasi</span>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
+            <p class="text-[11px] text-slate-500">Total Tunggakan</p>
+            <p class="text-base font-bold text-rose-600 mt-1.5">Rp 1.400.000</p>
+            <span class="text-[10px] text-slate-500">${state.arrears.length} penghuni telat</span>
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
+            <p class="text-[11px] text-slate-500">Perlu Tindakan</p>
+            <p class="text-xl font-bold text-amber-600 mt-1">${menunggu + aduanBaru}</p>
+            <span class="text-[10px] text-slate-500">${menunggu} bukti, ${aduanBaru} aduan</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold text-slate-800">Menunggu Verifikasi Bayar</h3>
+            <button onclick="switchTab('bayar')" class="text-[11px] font-semibold text-blue-600">Lihat Semua</button>
+          </div>
+          ${state.payments.filter(p => p.status === 'Menunggu').map(p => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-slate-800">${p.penghuni} • Kamar ${p.kamar}</p>
+                <p class="text-[11px] text-slate-500">${rp(p.nominal)} (${p.metode})</p>
+              </div>
+              <button onclick="switchTab('bayar')" class="px-3 py-1.5 bg-blue-600 text-white text-[11px] font-semibold rounded-lg">Cek</button>
+            </div>
+          `).join('') || '<p class="text-xs text-slate-400 text-center py-2">Semua pembayaran sudah diverifikasi.</p>'}
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-800 mb-2.5">Pengaduan Aktif</h3>
+          <div class="space-y-2">
+            ${state.complaints.filter(c => c.status !== 'Selesai').map(c => `
+              <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
+                <div class="flex justify-between items-center">
+                  <span class="text-[11px] font-bold text-slate-800">Kamar ${c.kamar} • ${c.kategori}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${c.status}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1">${c.deskripsi}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewPengelolaKamar() {
+      const filters = ['Semua', 'Kosong', 'Terisi', 'Perbaikan'];
+      const filtered = state.roomFilter === 'Semua' ? state.rooms : state.rooms.filter(r => r.status === state.roomFilter);
+
+      const badgeStyle = {
+        Kosong: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        Terisi: 'bg-blue-50 border-blue-200 text-blue-800',
+        Perbaikan: 'bg-orange-50 border-orange-200 text-orange-800'
+      };
+      const dotStyle = { Kosong: 'bg-emerald-500', Terisi: 'bg-blue-500', Perbaikan: 'bg-orange-500' };
+
+      return `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+          ${filters.map(f => `
+            <button onclick="state.roomFilter='${f}'; render();" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.roomFilter === f ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${f}</button>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          ${filtered.map(r => `
+            <div onclick="openRoomModal('${r.id}')" class="cursor-pointer p-3.5 rounded-2xl border ${badgeStyle[r.status]} transition hover:shadow-md">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold">${r.nomor}</span>
+                <span class="flex items-center gap-1 text-[10px] font-semibold">
+                  <span class="w-2 h-2 rounded-full ${dotStyle[r.status]}"></span>${r.status}
+                </span>
+              </div>
+              <p class="text-[11px] opacity-80 mt-1">${r.tipe}</p>
+              <p class="text-xs font-bold mt-2">${rp(r.tarif)}/bln</p>
+              <p class="text-[11px] mt-1.5 truncate font-medium">${r.penghuni ? '👤 ' + r.penghuni : '— Tersedia —'}</p>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openRoomModal(id) {
+      const r = state.rooms.find(x => x.id === id);
+      const emptyRooms = state.rooms.filter(x => x.status === 'Kosong');
+
+      openModal(`
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Detail Kamar ${r.nomor} (Lantai ${r.lantai})</h3>
+            <p class="text-xs text-slate-500">${r.tipe} • ${rp(r.tarif)}/bulan</p>
+          </div>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1.5 mb-4">
+          <p><span class="text-slate-500">Status:</span> <strong>${r.status}</strong></p>
+          <p><span class="text-slate-500">Penghuni Aktif:</span> <strong>${r.penghuni || 'Tidak ada'}</strong></p>
+          <p><span class="text-slate-500">Fasilitas:</span> ${r.fasilitas.join(', ')}</p>
+        </div>
+
+        ${r.status === 'Terisi' ? `
+          <div class="border-t border-slate-100 pt-3">
+            <label class="block text-xs font-bold text-slate-800 mb-1.5">Pindah Kamar Kontrak Aktif (FR-14 / UC-17)</label>
+            <select id="target-room" class="w-full p-2.5 text-xs border border-slate-200 rounded-xl mb-2.5 bg-white">
+              ${emptyRooms.map(er => `<option value="${er.id}">Kamar ${er.nomor} — ${er.tipe} (${rp(er.tarif)}/bln)</option>`).join('')}
+            </select>
+            <button onclick="processMoveRoom('${r.id}')" class="w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700">Konfirmasi Pindah Kamar</button>
+          </div>
+        ` : r.status === 'Kosong' ? `
+          <button onclick="assignTenant('${r.id}')" class="w-full py-2.5 bg-emerald-600 text-white text-xs font-semibold rounded-xl">Buat Kontrak Baru di Kamar Ini</button>
+        ` : `
+          <button onclick="finishRepair('${r.id}')" class="w-full py-2.5 bg-slate-900 text-white text-xs font-semibold rounded-xl">Tandai Perbaikan Selesai (Kosong)</button>
+        `}
+      `);
+    }
+
+    function processMoveRoom(oldId) {
+      const targetId = document.getElementById('target-room').value;
+      const oldRoom = state.rooms.find(r => r.id === oldId);
+      const newRoom = state.rooms.find(r => r.id === targetId);
+      if (!newRoom) return;
+
+      newRoom.penghuni = oldRoom.penghuni;
+      newRoom.status = 'Terisi';
+      oldRoom.penghuni = null;
+      oldRoom.status = 'Kosong';
+
+      closeModal();
+      render();
+      showToast(`Berhasil pindah ke Kamar ${newRoom.nomor}!`);
+    }
+
+    function assignTenant(id) {
+      const r = state.rooms.find(x => x.id === id);
+      r.status = 'Terisi';
+      r.penghuni = 'Fajar Nugroho';
+      closeModal();
+      render();
+      showToast(`Kontrak aktif dibuat untuk Kamar ${r.nomor}`);
+    }
+
+    function finishRepair(id) {
+      const r = state.rooms.find(x => x.id === id);
+      r.status = 'Kosong';
+      closeModal();
+      render();
+      showToast(`Kamar ${r.nomor} kembali Kosong`);
+    }
+
+    function viewPengelolaBayar() {
+      return `
+        <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl text-xs font-semibold">
+          <button onclick="state.payTab='verifikasi'; render();" class="py-1.5 rounded-lg transition ${state.payTab==='verifikasi' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Verifikasi Bukti</button>
+          <button onclick="state.payTab='tunggakan'; render();" class="py-1.5 rounded-lg transition ${state.payTab==='tunggakan' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Tunggakan (${state.arrears.length})</button>
+        </div>
+
+        ${state.payTab === 'verifikasi' ? state.payments.map(p => `
+          <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2.5">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-xs font-bold text-slate-900">${p.penghuni} • Kamar ${p.kamar}</p>
+                <p class="text-[11px] text-slate-500">${p.periode} • ${p.tanggal}</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${p.status==='Diterima' ? 'bg-emerald-50 text-emerald-700' : p.status==='Ditolak' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${p.status}</span>
+            </div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex justify-between items-center text-xs">
+              <span>Nominal: <strong>${rp(p.nominal)}</strong></span>
+              <span class="text-[11px] text-blue-600 underline">📎 ${p.file}</span>
+            </div>
+            ${p.status === 'Menunggu' ? `
+              <div class="flex gap-2 pt-1">
+                <button onclick="verifyPayment('${p.id}', true)" class="flex-1 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-xl">Terima</button>
+                <button onclick="verifyPayment('${p.id}', false)" class="flex-1 py-2 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold rounded-xl">Tolak</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('') : state.arrears.map(a => `
+          <div class="bg-white p-4 rounded-2xl border border-rose-100 shadow-sm space-y-2.5">
+            <div class="flex justify-between">
+              <div>
+                <p class="text-xs font-bold text-slate-900">${a.penghuni} • Kamar ${a.kamar}</p>
+                <p class="text-[11px] text-rose-600 font-semibold">Terlambat ${a.telat} hari (${a.periode})</p>
+              </div>
+              <p class="text-xs font-bold text-slate-900">${rp(a.nominal)}</p>
+            </div>
+            <button onclick="showToast('Pengingat WhatsApp terkirim ke ${a.penghuni}')" class="w-full py-2 bg-emerald-600 text-white text-xs font-semibold rounded-xl">Kirim Pengingat WhatsApp</button>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function verifyPayment(payId, accepted) {
+      const p = state.payments.find(x => x.id === payId);
+      if (accepted) {
+        p.status = 'Diterima';
+        const bill = state.bills.find(b => b.id === p.idTagihan);
+        if (bill) {
+          bill.terbayar += p.nominal;
+          if (bill.terbayar >= bill.nominal) bill.status = 'Lunas';
+        }
+        render();
+        showToast('Pembayaran diterima & tagihan diperbarui!');
+      } else {
+        p.status = 'Ditolak';
+        p.alasan = 'Nominal transfer tidak sesuai mutasi rekening';
+        render();
+        showToast('Bukti bayar ditolak dengan alasan');
+      }
+    }
+
+    function viewPengelolaAduan() {
+      return state.complaints.map(c => `
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2.5">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-900">Kamar ${c.kamar} • ${c.kategori}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${c.status==='Selesai' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${c.status}</span>
+          </div>
+          <p class="text-xs text-slate-600">${c.deskripsi}</p>
+          <p class="text-[11px] text-slate-400">Catatan: ${c.catatan}</p>
+          ${c.status !== 'Selesai' ? `
+            <button onclick="resolveComplaint('${c.id}')" class="w-full py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">Tandai Perbaikan Selesai</button>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function resolveComplaint(id) {
+      const c = state.complaints.find(x => x.id === id);
+      c.status = 'Selesai';
+      c.catatan = 'Perbaikan telah diselesaikan oleh teknisi';
+      render();
+      showToast('Status pengaduan diperbarui ke Selesai');
+    }
+
+    // ================= PEMILIK VIEWS =================
+    function viewPemilikDasbor() {
+      const bars = [
+        { bln: 'Jun', val: 65 }, { bln: 'Jul', val: 72 }, { bln: 'Agu', val: 72 },
+        { bln: 'Sep', val: 85 }, { bln: 'Okt', val: 90 }, { bln: 'Nov', val: 78 }
+      ];
+      return `
+        <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm">
+          <p class="text-[11px] text-slate-400">Estimasi Pendapatan Bulan Ini</p>
+          <p class="text-2xl font-bold mt-1">Rp 4.350.000</p>
+          <div class="flex gap-4 mt-3 pt-3 border-t border-slate-800 text-[11px]">
+            <div><span class="text-slate-400">Okupansi:</span> <strong class="text-emerald-400">67% (4/6)</strong></div>
+            <div><span class="text-slate-400">Tunggakan:</span> <strong class="text-rose-400">Rp 1,4 Jt</strong></div>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-800 mb-4">Grafik Pendapatan 6 Bulan Terakhir</h3>
+          <div class="flex items-end justify-between h-32 px-2 pt-4">
+            ${bars.map(b => `
+              <div class="flex flex-col items-center gap-1.5 w-9">
+                <div class="w-6 bg-blue-600 rounded-t-lg transition-all" style="height: ${b.val}px"></div>
+                <span class="text-[10px] font-medium text-slate-500">${b.bln}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewPemilikLaporan() {
+      return `
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-800">Ringkasan Laporan Operasional</h3>
+          <div class="divide-y divide-slate-100 text-xs">
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Terisi</span><strong>4 Unit</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Kosong</span><strong>1 Unit (A-03, B-02)</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Pendapatan Terverifikasi</span><strong class="text-emerald-600">Rp 2.950.000</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Piutang / Menunggak</span><strong class="text-rose-600">Rp 1.400.000</strong></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            <button onclick="showToast('Mengunduh Laporan_SIMKos_Nov2026.pdf')" class="py-2.5 bg-rose-600 text-white text-xs font-semibold rounded-xl">Ekspor PDF</button>
+            <button onclick="showToast('Mengunduh Laporan_SIMKos_Nov2026.xlsx')" class="py-2.5 bg-emerald-600 text-white text-xs font-semibold rounded-xl">Ekspor Excel</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function viewPemilikTarif() {
+      return `
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold text-slate-800">Pengaturan Tarif Dasar Kamar (BR-07)</h3>
+          ${state.tariffs.map(t => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-slate-800">${t.nama}</p>
+                <p class="text-xs text-blue-600 font-semibold mt-0.5">${rp(t.tarif)} / bulan</p>
+              </div>
+              <button onclick="showToast('Tarif ${t.nama} diperbarui')" class="px-3 py-1.5 bg-white border border-slate-200 text-xs font-semibold rounded-lg">Ubah</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // ================= PENGHUNI VIEWS (Tagihan & Riwayat Dipisah Total) =================
+    function viewPenghuniBeranda() {
+      const activeBill = state.bills[0];
+      const sisa = activeBill.nominal - activeBill.terbayar;
+
+      return `
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 rounded-2xl shadow-sm">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-[11px] text-blue-100">Hunian Aktif Anda</p>
+              <h2 class="text-lg font-bold mt-0.5">Kamar A-02 • Deluxe AC</h2>
+            </div>
+            <span class="text-[10px] font-semibold bg-white/20 px-2.5 py-1 rounded-full">Kontrak Aktif</span>
+          </div>
+          <p class="text-[11px] text-blue-100 mt-3">Jatuh tempo berikutnya: <strong>28 November 2026</strong></p>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-slate-800">Tagihan ${activeBill.periode}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${sisa===0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${activeBill.status}</span>
+          </div>
+          <p class="text-xl font-bold text-slate-900">${rp(sisa)}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Sisa dari total tarif ${rp(activeBill.nominal)}</p>
+          ${sisa > 0 ? `
+            <button onclick="openUploadPayModal()" class="mt-3 w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Bayar / Unggah Bukti Transfer</button>
+          ` : ''}
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs font-bold text-slate-800">Status Pengaduan Terakhir</h3>
+            <button onclick="switchTab('aduan')" class="text-[11px] font-semibold text-blue-600">+ Lapor Baru</button>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="flex justify-between">
+              <span class="text-xs font-bold text-slate-800">${state.complaints[0].kategori}</span>
+              <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">${state.complaints[0].status}</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-1">${state.complaints[0].deskripsi}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // Tab 2 Penghuni: TAGIHAN SAYA (Kewajiban & Rincian Sisa Tagihan)
+    function viewPenghuniTagihan() {
+      const filters = ['Belum Lunas', 'Lunas'];
+      const list = state.bills.filter(b => state.billFilter === 'Lunas' ? b.status === 'Lunas' : b.status !== 'Lunas');
+
+      return `
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Tagihan Saya</h2>
+          <div class="flex gap-1 bg-slate-200/70 p-1 rounded-xl text-[11px] font-semibold">
+            ${filters.map(f => `
+              <button onclick="state.billFilter='${f}'; render();" class="px-2.5 py-1 rounded-lg ${state.billFilter===f ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">${f}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${list.map(b => {
+          const sisa = b.nominal - b.terbayar;
+          return `
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2.5">
+              <div class="flex justify-between items-center">
+                <div>
+                  <p class="text-xs font-bold text-slate-900">${b.periode}</p>
+                  <p class="text-[11px] text-slate-500">Jatuh tempo: ${b.jatuhTempo}</p>
+                </div>
+                <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${b.status==='Lunas' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${b.status}</span>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+                <div class="flex justify-between"><span class="text-slate-500">Tarif Kamar:</span><span>${rp(b.nominal)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Sudah Terverifikasi:</span><span class="text-emerald-600 font-medium">${rp(b.terbayar)}</span></div>
+                <div class="flex justify-between border-t border-slate-200 pt-1 font-bold"><span>Sisa Tagihan:</span><span>${rp(sisa)}</span></div>
+              </div>
+              ${sisa > 0 ? `<button onclick="openUploadPayModal()" class="w-full py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl">Unggah Bukti Pembayaran</button>` : ''}
+            </div>
+          `;
+        }).join('') || '<p class="text-xs text-slate-400 text-center py-6">Tidak ada tagihan pada kategori ini.</p>'}
+      `;
+    }
+
+    // Tab 3 Penghuni: RIWAYAT PEMBAYARAN (Log Setoran, Status Verifikasi & Kuitansi PDF)
+    function viewPenghuniRiwayat() {
+      const myPayments = state.payments.filter(p => p.penghuni === 'Ichtiar Adzani');
+      return `
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Riwayat Pembayaran</h2>
+          <p class="text-[11px] text-slate-500">Log penyetoran dana & status verifikasi pengelola</p>
+        </div>
+
+        ${myPayments.map(p => `
+          <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-xs font-bold text-slate-900">${rp(p.nominal)}</p>
+                <p class="text-[11px] text-slate-500">${p.tanggal} • ${p.metode}</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${p.status==='Diterima' ? 'bg-emerald-50 text-emerald-700' : p.status==='Ditolak' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${p.status}</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Untuk: ${p.periode} (📎 ${p.file})</p>
+            ${p.status === 'Ditolak' ? `
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-100 text-[11px] text-rose-700">
+                <strong>Alasan ditolak:</strong> ${p.alasan}
+              </div>
+              <button onclick="openUploadPayModal()" class="w-full py-2 bg-rose-600 text-white text-xs font-semibold rounded-xl">Unggah Ulang Bukti</button>
+            ` : p.status === 'Diterima' ? `
+              <button onclick="showToast('Mengunduh Kuitansi_${p.id}.pdf')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl">Unduh Kuitansi PDF</button>
+            ` : ''}
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function openUploadPayModal() {
+      openModal(`
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-sm font-bold text-slate-900">Unggah Bukti Pembayaran (UC-09)</h3>
+          <button onclick="closeModal()" class="text-slate-400 text-sm font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nominal Transfer (Rp)</label>
+            <input id="pay-amount" type="number" value="700000" class="w-full p-2.5 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Metode Pembayaran</label>
+            <select id="pay-method" class="w-full p-2.5 border border-slate-200 rounded-xl bg-white">
+              <option>Transfer Bank</option>
+              <option>Tunai ke Pengelola</option>
+            </select>
+          </div>
+          <button onclick="submitPayment()" class="w-full py-2.5 bg-blue-600 text-white font-semibold rounded-xl">Kirim Bukti Pembayaran</button>
+        </div>
+      `);
+    }
+
+    function submitPayment() {
+      const amount = parseInt(document.getElementById('pay-amount').value || '0', 10);
+      const method = document.getElementById('pay-method').value;
+      if (amount <= 0) return;
+
+      state.payments.unshift({
+        id: 'PAY-0' + (state.payments.length + 1),
+        idTagihan: 'TGH-2026-11',
+        periode: 'November 2026',
+        penghuni: 'Ichtiar Adzani',
+        kamar: 'A-02',
+        tanggal: '28 Nov 2026',
+        nominal: amount,
+        metode: method,
+        file: 'bukti_transfer_baru.jpg',
+        status: 'Menunggu',
+        alasan: ''
+      });
+      closeModal();
+      switchTab('riwayat');
+      showToast('Bukti terkirim! Menunggu verifikasi pengelola');
+    }
+
+    function viewPenghuniAduan() {
+      return `
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-800">Ajukan Pengaduan Fasilitas (UC-13)</h3>
+          <select id="adu-kat" class="w-full p-2.5 text-xs border border-slate-200 rounded-xl bg-white">
+            <option>AC</option><option>Listrik</option><option>Air</option><option>Internet</option><option>Furnitur</option>
+          </select>
+          <textarea id="adu-desc" rows="2" placeholder="Jelaskan kerusakan fasilitas..." class="w-full p-2.5 text-xs border border-slate-200 rounded-xl"></textarea>
+          <button onclick="submitComplaint()" class="w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Kirim Laporan</button>
+        </div>
+
+        <h3 class="text-xs font-bold text-slate-800 pt-1">Riwayat Aduan Kamar A-02</h3>
+        ${state.complaints.filter(c => c.kamar === 'A-02').map(c => `
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
+            <div class="flex justify-between">
+              <span class="text-xs font-bold">${c.kategori} • ${c.tanggal}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">${c.status}</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">${c.deskripsi}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Respon: ${c.catatan}</p>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function submitComplaint() {
+      const kat = document.getElementById('adu-kat').value;
+      const desc = document.getElementById('adu-desc').value.trim();
+      if (!desc) return showToast('Isi deskripsi kerusakan dulu cuy');
+
+      state.complaints.unshift({
+        id: 'ADU-0' + (state.complaints.length + 1),
+        kamar: 'A-02',
+        penghuni: 'Ichtiar Adzani',
+        kategori: kat,
+        deskripsi: desc,
+        tanggal: '28 Nov 2026',
+        status: 'Baru',
+        catatan: 'Menunggu pengecekan pengelola'
+      });
+      render();
+      showToast('Pengaduan berhasil dikirim!');
+    }
+
+    // Init
+    render();
+  </script>
+</body>
+</html>

@@ -17,6 +17,38 @@
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; } }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Phase 3.2: visual polish, without new dependencies. */
+    #app-frame { background: #f5f7fb; }
+    #app-main { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    #app-header { padding-block: 14px; }
+    #app-main > .bg-white { border-color: #e2e8f0; box-shadow: 0 2px 8px #0f172a06; }
+    #app-main button, #app-nav button, #modal-content button, #demo-controls button { transition: background-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
+    button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    #app-main button:not(:disabled):active, #app-nav button:active, #modal-content button:active { transform: scale(.97); }
+    button:disabled { cursor: not-allowed; }
+    #app-nav { gap: 4px; padding: 8px 10px; }
+    .nav-item { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: #64748b; font-size: 11px; font-weight: 500; }
+    .nav-item[aria-current="page"] { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+    .nav-item:hover { background: #f1f5f9; }
+    .nav-item[aria-current="page"]:hover { background: #dbeafe; }
+    .nav-icon { width: 21px; height: 21px; display: block; }
+    .screen-title { font-size: 19px; line-height: 1.25; letter-spacing: -.035em; font-weight: 700; color: #0f172a; }
+    .screen-subtitle { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .room-card { background: #fff; color: #0f172a; box-shadow: 0 2px 6px #0f172a06; min-width: 0; text-align: left; width: 100%; }
+    .room-card:hover { box-shadow: 0 5px 15px #0f172a12; }
+    .room-card:active { transform: scale(.98); }
+    .room-card[data-status="Terisi"] { border-left: 3px solid #3b82f6; }
+    .room-card[data-status="Kosong"] { border-left: 3px solid #10b981; }
+    .room-card[data-status="Perbaikan"] { border-left: 3px solid #f97316; }
+    .payment-progress { height: 7px; background: #e2e8f0; border-radius: 99px; display: flex; overflow: hidden; }
+    .payment-progress span { display: block; height: 100%; }
+    .payment-progress .verified { background: #059669; }
+    .payment-progress .pending { background: #f59e0b; }
+    #modal-overlay:not(.hidden) #modal-content { animation: sheet-in .18s ease-out both; }
+    #toast:not(.hidden) { animation: toast-in .16s ease-out both; }
+    @keyframes sheet-in { from { transform: translateY(12px); opacity: .75; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes toast-in { from { opacity: 0; } to { opacity: 1; } }
+    @media (max-width: 360px) { #app-main { padding: 12px; } #app-nav { padding-inline: 6px; } .room-card { padding: 10px; } #role-switcher .role-btn { padding-inline: 9px; } }
   </style>
 </head>
 <body class="bg-slate-900 flex flex-col items-center justify-center p-0 sm:p-4 text-slate-800">
@@ -225,6 +257,21 @@
       saveDemo();
     }
 
+    function navIcon(id) {
+      const paths = {
+        dasbor: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        kamar: '<path d="M3 21h18M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M14 12h.01"/>',
+        bayar: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/>',
+        aduan: '<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4l-5 5a2.1 2.1 0 0 0 3 3l5-5a5 5 0 0 0 6.4-6.4l-3 3-3-3z"/>',
+        laporan: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/>',
+        pengaturan: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="white"/><circle cx="15" cy="17" r="3" fill="white"/>',
+        beranda: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+        tagihan: '<path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8M8 16h4"/>',
+        riwayat: '<path d="M3 12a9 9 0 1 1 3 6.7M3 12V5M3 12h7M12 7v5l3 2"/>'
+      };
+      return `<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[id] || paths.dasbor}</svg>`;
+    }
+
     function renderNav() {
       const menus = {
         pengelola: [
@@ -249,9 +296,9 @@
       document.getElementById('app-nav').innerHTML = menus.map(m => {
         const active = state.tab === m.id;
         return `
-          <button onclick="switchTab('${m.id}')" class="flex flex-col items-center py-1 px-3 rounded-xl transition ${active ? 'text-blue-600 font-semibold' : 'text-slate-400 hover:text-slate-600'}">
-            <span class="text-base leading-none mb-1">${m.icon}</span>
-            <span class="text-[11px]">${m.label}</span>
+          <button type="button" onclick="switchTab('${m.id}')" class="nav-item" ${active ? 'aria-current="page"' : ''}>
+            ${navIcon(m.id)}
+            <span>${m.label}</span>
           </button>
         `;
       }).join('');
@@ -283,6 +330,7 @@
       const aduanBaru = state.complaints.filter(c => c.status !== 'Selesai').length;
 
       return `
+        <div><h1 class="screen-title">Ringkasan operasional</h1><p class="screen-subtitle">November 2026 · Data demonstrasi</p></div>
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
             <p class="text-[11px] text-slate-500">Okupansi Kamar</p>
@@ -351,6 +399,7 @@
       const dotStyle = { Kosong: 'bg-emerald-500', Terisi: 'bg-blue-500', Perbaikan: 'bg-orange-500' };
 
       return `
+        <div><h1 class="screen-title">Kamar</h1><p class="screen-subtitle">${state.rooms.length} unit · ${occupiedCount()} terisi · ${emptyRooms().length} kosong</p></div>
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
           ${filters.map(f => `
             <button onclick="state.roomFilter='${f}'; render();" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.roomFilter === f ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${f}</button>
@@ -359,16 +408,16 @@
 
         <div class="grid grid-cols-2 gap-3">
           ${filtered.map(r => `
-            <div onclick="openRoomModal('${r.id}')" class="cursor-pointer p-3.5 rounded-2xl border ${badgeStyle[r.status]} transition hover:shadow-md">
+            <div role="button" tabindex="0" aria-label="Detail kamar ${r.nomor}, ${r.status}" onclick="openRoomModal('${r.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRoomModal('${r.id}')}" data-status="${r.status}" class="room-card cursor-pointer p-3.5 rounded-2xl border border-slate-200 transition">
               <div class="flex items-center justify-between">
                 <span class="text-sm font-bold">${r.nomor}</span>
-                <span class="flex items-center gap-1 text-[10px] font-semibold">
+                <span class="flex items-center gap-1 text-[10px] font-semibold ${r.status === 'Terisi' ? 'text-blue-700' : r.status === 'Kosong' ? 'text-emerald-700' : 'text-orange-700'}">
                   <span class="w-2 h-2 rounded-full ${dotStyle[r.status]}"></span>${r.status}
                 </span>
               </div>
               <p class="text-[11px] opacity-80 mt-1">${r.tipe}</p>
               <p class="text-xs font-bold mt-2">${rp(r.tarif)}/bln</p>
-              <p class="text-[11px] mt-1.5 truncate font-medium">${r.penghuni ? '👤 ' + r.penghuni : '— Tersedia —'}</p>
+              <p class="text-[11px] mt-1.5 truncate font-medium">${r.penghuni ? escapeHTML(r.penghuni) : r.status === 'Perbaikan' ? 'Tidak tersedia' : 'Siap disewa'}</p>
             </div>
           `).join('')}
         </div>
@@ -539,6 +588,7 @@
         { bln: 'Sep', val: 85 }, { bln: 'Okt', val: 90 }, { bln: 'Nov', val: 78 }
       ];
       return `
+        <div><h1 class="screen-title">Ringkasan usaha</h1><p class="screen-subtitle">November 2026 · Data demonstrasi</p></div>
         <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm">
           <p class="text-[11px] text-slate-400">Pendapatan Terverifikasi (Simulasi Nov)</p>
           <p class="text-2xl font-bold mt-1">${rp(verifiedRevenue())}</p>
@@ -550,6 +600,7 @@
 
         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
           <h3 class="text-xs font-bold text-slate-800 mb-4">Contoh Grafik Pendapatan 6 Bulan Terakhir</h3>
+          <p class="text-[11px] text-slate-500 -mt-2 mb-3">Ilustrasi historis, bukan data transaksi aktual.</p>
           <div class="flex items-end justify-between h-32 px-2 pt-4">
             ${bars.map(b => `
               <div class="flex flex-col items-center gap-1.5 w-9">
@@ -598,6 +649,19 @@
     }
 
     // ================= PENGHUNI VIEWS (Tagihan & Riwayat Dipisah Total) =================
+    function paymentPresentation(bill, label) {
+      const paid = Math.min(100, Math.max(0, bill.terbayar / bill.nominal * 100));
+      const pending = pendingTotal(bill.id);
+      const waiting = Math.min(100 - paid, Math.max(0, pending / bill.nominal * 100));
+      const canPay = available(bill);
+      return `
+        <div class="mt-3 space-y-2">
+          <div class="payment-progress" role="img" aria-label="${Math.round(paid)} persen terverifikasi, ${Math.round(waiting)} persen menunggu verifikasi"><span class="verified" style="width:${paid}%"></span><span class="pending" style="width:${waiting}%"></span></div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600"><span><span class="text-emerald-700 font-semibold">●</span> Terverifikasi ${rp(bill.terbayar)}</span>${pending > 0 ? `<span><span class="text-amber-600 font-semibold">●</span> Menunggu ${rp(pending)}</span>` : ''}</div>
+          ${remaining(bill) > 0 ? `<p class="text-[11px] text-slate-500">Dapat diajukan: <strong class="text-slate-800">${rp(canPay)}</strong></p>${canPay > 0 ? `<button onclick="openUploadPayModal('${bill.id}')" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl">${label}</button>` : '<button type="button" disabled class="w-full py-2.5 bg-slate-100 text-slate-500 text-xs font-semibold rounded-xl">Menunggu verifikasi</button>'}` : ''}
+        </div>`;
+    }
+
     function viewPenghuniBeranda() {
       const activeBill = state.bills[0];
       const latestComplaint = state.complaints.find(c => c.penghuni === DEMO_TENANT);
@@ -622,9 +686,7 @@
           </div>
           <p class="text-xl font-bold text-slate-900">${rp(sisa)}</p>
           <p class="text-[11px] text-slate-500 mt-0.5">Sisa dari total tarif ${rp(activeBill.nominal)}</p>
-          ${sisa > 0 ? `
-            <button onclick="openUploadPayModal('${activeBill.id}')" class="mt-3 w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Bayar / Unggah Bukti Transfer</button>
-          ` : ''}
+          ${paymentPresentation(activeBill, 'Bayar / Unggah Bukti Transfer')}
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
@@ -635,7 +697,7 @@
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div class="flex justify-between">
               <span class="text-xs font-bold text-slate-800">${escapeHTML(latestComplaint?.kategori ?? 'Belum ada pengaduan')}</span>
-              <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">${escapeHTML(latestComplaint?.status ?? 'Belum ada pengaduan')}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${latestComplaint?.status === 'Selesai' ? 'bg-emerald-50 text-emerald-700' : latestComplaint ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">${escapeHTML(latestComplaint?.status ?? 'Belum ada pengaduan')}</span>
             </div>
             <p class="text-[11px] text-slate-600 mt-1">${escapeHTML(latestComplaint?.deskripsi ?? 'Belum ada pengaduan')}</p>
           </div>
@@ -674,7 +736,7 @@
                 <div class="flex justify-between"><span class="text-slate-500">Sudah Terverifikasi:</span><span class="text-emerald-600 font-medium">${rp(b.terbayar)}</span></div>
                 <div class="flex justify-between border-t border-slate-200 pt-1 font-bold"><span>Sisa Tagihan:</span><span>${rp(sisa)}</span></div>
               </div>
-              ${sisa > 0 ? `<button onclick="openUploadPayModal('${b.id}')" class="w-full py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl">Unggah Bukti Pembayaran</button>` : ''}
+              ${paymentPresentation(b, 'Unggah Bukti Pembayaran')}
             </div>
           `;
         }).join('') || '<p class="text-xs text-slate-400 text-center py-6">Tidak ada tagihan pada kategori ini.</p>'}
@@ -783,7 +845,7 @@
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
             <div class="flex justify-between">
               <span class="text-xs font-bold">${c.kategori} • ${c.tanggal}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">${c.status}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${c.status === 'Selesai' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${c.status}</span>
             </div>
             <p class="text-xs text-slate-600 mt-1">${escapeHTML(c.deskripsi)}</p>
             <p class="text-[11px] text-slate-400 mt-1">Respon: ${c.catatan}</p>

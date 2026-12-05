@@ -99,6 +99,19 @@ html
 
     const rp = (num) => 'Rp ' + num.toLocaleString('id-ID');
 
+    const DEMO_TENANT = 'Ichtiar Adzani';
+    const DEMO_PERIOD = 'November 2026';
+    const currentRoom = () => state.rooms.find(r => r.penghuni === DEMO_TENANT && r.status === 'Terisi');
+    const remaining = bill => Math.max(0, bill.nominal - bill.terbayar);
+    const pendingTotal = billId => state.payments.filter(p => p.idTagihan === billId && p.status === 'Menunggu').reduce((sum, p) => sum + p.nominal, 0);
+    const available = bill => Math.max(0, remaining(bill) - pendingTotal(bill.id));
+    const occupiedCount = () => state.rooms.filter(r => r.status === 'Terisi').length;
+    const emptyRooms = () => state.rooms.filter(r => r.status === 'Kosong');
+    const overdueTotal = () => state.arrears.reduce((sum, a) => sum + a.nominal, 0);
+    const verifiedRevenue = () => state.payments.filter(p => p.status === 'Diterima' && p.periode === DEMO_PERIOD).reduce((sum, p) => sum + p.nominal, 0);
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -139,7 +152,7 @@ html
       const roleInfo = {
         pengelola: { name: 'Aditya Prasetyo', badge: 'Pengelola Kos', color: 'bg-blue-50 text-blue-700' },
         pemilik: { name: 'Bapak Hendra', badge: 'Pemilik Kos', color: 'bg-emerald-50 text-emerald-700' },
-        penghuni: { name: 'Ichtiar Adzani', badge: 'Kamar A-02', color: 'bg-indigo-50 text-indigo-700' }
+        penghuni: { name: 'Ichtiar Adzani', badge: currentRoom() ? 'Kamar ' + currentRoom().nomor : 'Tidak ada kamar aktif', color: 'bg-indigo-50 text-indigo-700' }
       }[state.role];
 
       document.getElementById('app-header').innerHTML = `
@@ -225,12 +238,12 @@ html
           </div>
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
             <p class="text-[11px] text-slate-500">Pendapatan Nov</p>
-            <p class="text-base font-bold text-slate-900 mt-1.5">Rp 2.950.000</p>
+            <p class="text-base font-bold text-slate-900 mt-1.5">${rp(verifiedRevenue())}</p>
             <span class="text-[10px] font-medium text-blue-600">Terverifikasi</span>
           </div>
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
             <p class="text-[11px] text-slate-500">Total Tunggakan</p>
-            <p class="text-base font-bold text-rose-600 mt-1.5">Rp 1.400.000</p>
+            <p class="text-base font-bold text-rose-600 mt-1.5">${rp(overdueTotal())}</p>
             <span class="text-[10px] text-slate-500">${state.arrears.length} penghuni telat</span>
           </div>
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
@@ -265,7 +278,7 @@ html
                   <span class="text-[11px] font-bold text-slate-800">Kamar ${c.kamar} • ${c.kategori}</span>
                   <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${c.status}</span>
                 </div>
-                <p class="text-xs text-slate-600 mt-1">${c.deskripsi}</p>
+                <p class="text-xs text-slate-600 mt-1">${escapeHTML(c.deskripsi)}</p>
               </div>
             `).join('')}
           </div>
@@ -348,13 +361,14 @@ html
       const targetId = document.getElementById('target-room').value;
       const oldRoom = state.rooms.find(r => r.id === oldId);
       const newRoom = state.rooms.find(r => r.id === targetId);
-      if (!newRoom) return;
-
+      if (!oldRoom || oldRoom.status !== 'Terisi' || !oldRoom.penghuni || !newRoom || newRoom.status !== 'Kosong' || oldId === targetId) {
+        return showToast('Pilih kamar tujuan yang masih kosong.');
+      }
       newRoom.penghuni = oldRoom.penghuni;
       newRoom.status = 'Terisi';
       oldRoom.penghuni = null;
       oldRoom.status = 'Kosong';
-
+      // Historical bills, payment records and complaints retain their original room.
       closeModal();
       render();
       showToast(`Berhasil pindah ke Kamar ${newRoom.nomor}!`);
@@ -421,13 +435,16 @@ html
 
     function verifyPayment(payId, accepted) {
       const p = state.payments.find(x => x.id === payId);
+      if (!p || p.status !== 'Menunggu') return showToast('Pembayaran sudah diproses atau tidak ditemukan.');
       if (accepted) {
-        p.status = 'Diterima';
         const bill = state.bills.find(b => b.id === p.idTagihan);
-        if (bill) {
-          bill.terbayar += p.nominal;
-          if (bill.terbayar >= bill.nominal) bill.status = 'Lunas';
+        if (!bill || !Number.isSafeInteger(p.nominal) || p.nominal <= 0 || p.nominal > remaining(bill)) {
+          return showToast('Nominal tidak sesuai dengan sisa tagihan. Tolak bukti ini.');
         }
+        bill.terbayar += p.nominal;
+        bill.status = remaining(bill) === 0 ? 'Lunas' : 'Sebagian';
+        p.status = 'Diterima';
+        p.alasan = '';
         render();
         showToast('Pembayaran diterima & tagihan diperbarui!');
       } else {
@@ -445,7 +462,7 @@ html
             <span class="text-xs font-bold text-slate-900">Kamar ${c.kamar} • ${c.kategori}</span>
             <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${c.status==='Selesai' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${c.status}</span>
           </div>
-          <p class="text-xs text-slate-600">${c.deskripsi}</p>
+          <p class="text-xs text-slate-600">${escapeHTML(c.deskripsi)}</p>
           <p class="text-[11px] text-slate-400">Catatan: ${c.catatan}</p>
           ${c.status !== 'Selesai' ? `
             <button onclick="resolveComplaint('${c.id}')" class="w-full py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">Tandai Perbaikan Selesai</button>
@@ -470,16 +487,16 @@ html
       ];
       return `
         <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-sm">
-          <p class="text-[11px] text-slate-400">Estimasi Pendapatan Bulan Ini</p>
-          <p class="text-2xl font-bold mt-1">Rp 4.350.000</p>
+          <p class="text-[11px] text-slate-400">Pendapatan Terverifikasi (Simulasi Nov)</p>
+          <p class="text-2xl font-bold mt-1">${rp(verifiedRevenue())}</p>
           <div class="flex gap-4 mt-3 pt-3 border-t border-slate-800 text-[11px]">
-            <div><span class="text-slate-400">Okupansi:</span> <strong class="text-emerald-400">67% (4/6)</strong></div>
-            <div><span class="text-slate-400">Tunggakan:</span> <strong class="text-rose-400">Rp 1,4 Jt</strong></div>
+            <div><span class="text-slate-400">Okupansi:</span> <strong class="text-emerald-400">${Math.round(occupiedCount()/state.rooms.length*100)}% (${occupiedCount()}/${state.rooms.length})</strong></div>
+            <div><span class="text-slate-400">Tunggakan:</span> <strong class="text-rose-400">${rp(overdueTotal())}</strong></div>
           </div>
         </div>
 
         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-          <h3 class="text-xs font-bold text-slate-800 mb-4">Grafik Pendapatan 6 Bulan Terakhir</h3>
+          <h3 class="text-xs font-bold text-slate-800 mb-4">Contoh Grafik Pendapatan 6 Bulan Terakhir</h3>
           <div class="flex items-end justify-between h-32 px-2 pt-4">
             ${bars.map(b => `
               <div class="flex flex-col items-center gap-1.5 w-9">
@@ -497,10 +514,10 @@ html
         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
           <h3 class="text-xs font-bold text-slate-800">Ringkasan Laporan Operasional</h3>
           <div class="divide-y divide-slate-100 text-xs">
-            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Terisi</span><strong>4 Unit</strong></div>
-            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Kosong</span><strong>1 Unit (A-03, B-02)</strong></div>
-            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Pendapatan Terverifikasi</span><strong class="text-emerald-600">Rp 2.950.000</strong></div>
-            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Piutang / Menunggak</span><strong class="text-rose-600">Rp 1.400.000</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Terisi</span><strong>${occupiedCount()} Unit</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Kamar Kosong</span><strong>${emptyRooms().length} Unit (${emptyRooms().map(r => r.nomor).join(', ') || '–'})</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Pendapatan Terverifikasi</span><strong class="text-emerald-600">${rp(verifiedRevenue())}</strong></div>
+            <div class="py-2.5 flex justify-between"><span class="text-slate-500">Piutang / Menunggak</span><strong class="text-rose-600">${rp(overdueTotal())}</strong></div>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2">
             <button onclick="showToast('Mengunduh Laporan_SIMKos_Nov2026.pdf')" class="py-2.5 bg-rose-600 text-white text-xs font-semibold rounded-xl">Ekspor PDF</button>
@@ -530,6 +547,7 @@ html
     // ================= PENGHUNI VIEWS (Tagihan & Riwayat Dipisah Total) =================
     function viewPenghuniBeranda() {
       const activeBill = state.bills[0];
+      const latestComplaint = state.complaints.find(c => c.penghuni === DEMO_TENANT);
       const sisa = activeBill.nominal - activeBill.terbayar;
 
       return `
@@ -537,7 +555,7 @@ html
           <div class="flex justify-between items-start">
             <div>
               <p class="text-[11px] text-blue-100">Hunian Aktif Anda</p>
-              <h2 class="text-lg font-bold mt-0.5">Kamar A-02 • Deluxe AC</h2>
+              <h2 class="text-lg font-bold mt-0.5">${currentRoom() ? 'Kamar ' + currentRoom().nomor + ' • ' + currentRoom().tipe : 'Tidak ada hunian aktif'}</h2>
             </div>
             <span class="text-[10px] font-semibold bg-white/20 px-2.5 py-1 rounded-full">Kontrak Aktif</span>
           </div>
@@ -552,7 +570,7 @@ html
           <p class="text-xl font-bold text-slate-900">${rp(sisa)}</p>
           <p class="text-[11px] text-slate-500 mt-0.5">Sisa dari total tarif ${rp(activeBill.nominal)}</p>
           ${sisa > 0 ? `
-            <button onclick="openUploadPayModal()" class="mt-3 w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Bayar / Unggah Bukti Transfer</button>
+            <button onclick="openUploadPayModal('${activeBill.id}')" class="mt-3 w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Bayar / Unggah Bukti Transfer</button>
           ` : ''}
         </div>
 
@@ -563,10 +581,10 @@ html
           </div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div class="flex justify-between">
-              <span class="text-xs font-bold text-slate-800">${state.complaints[0].kategori}</span>
-              <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">${state.complaints[0].status}</span>
+              <span class="text-xs font-bold text-slate-800">${escapeHTML(latestComplaint?.kategori ?? 'Belum ada pengaduan')}</span>
+              <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">${escapeHTML(latestComplaint?.status ?? 'Belum ada pengaduan')}</span>
             </div>
-            <p class="text-[11px] text-slate-600 mt-1">${state.complaints[0].deskripsi}</p>
+            <p class="text-[11px] text-slate-600 mt-1">${escapeHTML(latestComplaint?.deskripsi ?? 'Belum ada pengaduan')}</p>
           </div>
         </div>
       `;
@@ -603,7 +621,7 @@ html
                 <div class="flex justify-between"><span class="text-slate-500">Sudah Terverifikasi:</span><span class="text-emerald-600 font-medium">${rp(b.terbayar)}</span></div>
                 <div class="flex justify-between border-t border-slate-200 pt-1 font-bold"><span>Sisa Tagihan:</span><span>${rp(sisa)}</span></div>
               </div>
-              ${sisa > 0 ? `<button onclick="openUploadPayModal()" class="w-full py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl">Unggah Bukti Pembayaran</button>` : ''}
+              ${sisa > 0 ? `<button onclick="openUploadPayModal('${b.id}')" class="w-full py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl">Unggah Bukti Pembayaran</button>` : ''}
             </div>
           `;
         }).join('') || '<p class="text-xs text-slate-400 text-center py-6">Tidak ada tagihan pada kategori ini.</p>'}
@@ -633,7 +651,7 @@ html
               <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-100 text-[11px] text-rose-700">
                 <strong>Alasan ditolak:</strong> ${p.alasan}
               </div>
-              <button onclick="openUploadPayModal()" class="w-full py-2 bg-rose-600 text-white text-xs font-semibold rounded-xl">Unggah Ulang Bukti</button>
+              <button onclick="openUploadPayModal('${p.idTagihan}')" class="w-full py-2 bg-rose-600 text-white text-xs font-semibold rounded-xl">Unggah Ulang Bukti</button>
             ` : p.status === 'Diterima' ? `
               <button onclick="showToast('Mengunduh Kuitansi_${p.id}.pdf')" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl">Unduh Kuitansi PDF</button>
             ` : ''}
@@ -642,40 +660,48 @@ html
       `;
     }
 
-    function openUploadPayModal() {
+    function openUploadPayModal(billId) {
+      const bill = state.bills.find(b => b.id === billId && b.penghuni === DEMO_TENANT);
+      if (!bill || remaining(bill) === 0) return showToast('Tagihan sudah lunas atau tidak ditemukan.');
+      const max = available(bill);
+      if (max === 0) return showToast('Sisa tagihan sedang menunggu verifikasi.');
       openModal(`
         <div class="flex justify-between items-center mb-3">
           <h3 class="text-sm font-bold text-slate-900">Unggah Bukti Pembayaran (UC-09)</h3>
           <button onclick="closeModal()" class="text-slate-400 text-sm font-bold">✕</button>
         </div>
         <div class="space-y-3 text-xs">
+          <p>Periode: <strong>${escapeHTML(bill.periode)}</strong></p>
+          <p>Sisa tagihan: ${rp(remaining(bill))} · Menunggu: ${rp(pendingTotal(bill.id))}</p>
+          <p class="text-slate-500">Simulasi bukti bayar (tanpa unggah berkas nyata).</p>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Nominal Transfer (Rp)</label>
-            <input id="pay-amount" type="number" value="700000" class="w-full p-2.5 border border-slate-200 rounded-xl" />
+            <label for="pay-amount" class="block font-semibold text-slate-700 mb-1">Nominal Pembayaran (Rp)</label>
+            <input id="pay-amount" type="number" min="1" max="${max}" step="1" value="${max}" class="w-full p-2.5 border border-slate-200 rounded-xl" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Metode Pembayaran</label>
+            <label for="pay-method" class="block font-semibold text-slate-700 mb-1">Metode Pembayaran</label>
             <select id="pay-method" class="w-full p-2.5 border border-slate-200 rounded-xl bg-white">
-              <option>Transfer Bank</option>
-              <option>Tunai ke Pengelola</option>
+              <option>Transfer Bank</option><option>Tunai ke Pengelola</option>
             </select>
           </div>
-          <button onclick="submitPayment()" class="w-full py-2.5 bg-blue-600 text-white font-semibold rounded-xl">Kirim Bukti Pembayaran</button>
+          <button onclick="submitPayment('${bill.id}')" class="w-full py-2.5 bg-blue-600 text-white font-semibold rounded-xl">Kirim Bukti Pembayaran</button>
         </div>
       `);
     }
 
-    function submitPayment() {
-      const amount = parseInt(document.getElementById('pay-amount').value || '0', 10);
+    function submitPayment(billId) {
+      const bill = state.bills.find(b => b.id === billId && b.penghuni === DEMO_TENANT);
+      const amount = Number(document.getElementById('pay-amount').value);
       const method = document.getElementById('pay-method').value;
-      if (amount <= 0) return;
-
+      if (!bill || !Number.isSafeInteger(amount) || amount <= 0 || amount > available(bill)) {
+        return showToast('Nominal tidak valid atau melebihi sisa yang tersedia.');
+      }
       state.payments.unshift({
         id: 'PAY-0' + (state.payments.length + 1),
-        idTagihan: 'TGH-2026-11',
-        periode: 'November 2026',
-        penghuni: 'Ichtiar Adzani',
-        kamar: 'A-02',
+        idTagihan: bill.id,
+        periode: bill.periode,
+        penghuni: bill.penghuni,
+        kamar: bill.kamar,
         tanggal: '28 Nov 2026',
         nominal: amount,
         metode: method,
@@ -695,18 +721,18 @@ html
           <select id="adu-kat" class="w-full p-2.5 text-xs border border-slate-200 rounded-xl bg-white">
             <option>AC</option><option>Listrik</option><option>Air</option><option>Internet</option><option>Furnitur</option>
           </select>
-          <textarea id="adu-desc" rows="2" placeholder="Jelaskan kerusakan fasilitas..." class="w-full p-2.5 text-xs border border-slate-200 rounded-xl"></textarea>
+          <textarea id="adu-desc" maxlength="500" rows="2" placeholder="Jelaskan kerusakan fasilitas..." class="w-full p-2.5 text-xs border border-slate-200 rounded-xl"></textarea>
           <button onclick="submitComplaint()" class="w-full py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-xl">Kirim Laporan</button>
         </div>
 
-        <h3 class="text-xs font-bold text-slate-800 pt-1">Riwayat Aduan Kamar A-02</h3>
-        ${state.complaints.filter(c => c.kamar === 'A-02').map(c => `
+        <h3 class="text-xs font-bold text-slate-800 pt-1">Riwayat Pengaduan Saya</h3>
+        ${state.complaints.filter(c => c.penghuni === DEMO_TENANT).map(c => `
           <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
             <div class="flex justify-between">
               <span class="text-xs font-bold">${c.kategori} • ${c.tanggal}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">${c.status}</span>
             </div>
-            <p class="text-xs text-slate-600 mt-1">${c.deskripsi}</p>
+            <p class="text-xs text-slate-600 mt-1">${escapeHTML(c.deskripsi)}</p>
             <p class="text-[11px] text-slate-400 mt-1">Respon: ${c.catatan}</p>
           </div>
         `).join('')}
@@ -716,12 +742,13 @@ html
     function submitComplaint() {
       const kat = document.getElementById('adu-kat').value;
       const desc = document.getElementById('adu-desc').value.trim();
-      if (!desc) return showToast('Isi deskripsi kerusakan dulu cuy');
-
+      const room = currentRoom();
+      if (!room) return showToast('Tidak ada kamar aktif.');
+      if (!desc || desc.length > 500) return showToast('Isi deskripsi kerusakan (maksimal 500 karakter).');
       state.complaints.unshift({
         id: 'ADU-0' + (state.complaints.length + 1),
-        kamar: 'A-02',
-        penghuni: 'Ichtiar Adzani',
+        kamar: room.nomor,
+        penghuni: DEMO_TENANT,
         kategori: kat,
         deskripsi: desc,
         tanggal: '28 Nov 2026',

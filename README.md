@@ -1,32 +1,40 @@
 # SIM-Kos — Sistem Informasi Manajemen Kos
 
-Prototipe antarmuka (*mobile-first*) dan dokumen Spesifikasi Kebutuhan Perangkat Lunak (SKPL) untuk **SIM-Kos**, sistem manajemen operasional kos berbasis web yang dirancang untuk mendigitalisasi pengelolaan kamar, siklus kontrak sewa, verifikasi pembayaran, pemantauan tunggakan, hingga pelaporan kerusakan fasilitas.
+Prototipe web interaktif berbasis mobile-first untuk tugas besar Rekayasa Perangkat Lunak, Program Studi Teknik Informatika, Universitas Dian Nusantara. SIM-Kos dirancang untuk membantu pengelolaan kamar, kontrak sewa, pembayaran, tunggakan, dan pengaduan fasilitas kos.
 
-🔗 **Live Demo Prototipe UI:** [Cek Prototipe](https://ichtiar-adz.github.io/sim-kos/)  
-📄 **Dokumen Spesifikasi (SKPL):** [Lihat Dokumen PDF](./docs/SKPL-SIM-Kos.pdf)
+## Akses
 
----
+- [Demo SIM-Kos](https://ichtiar-adz.github.io/sim-kos/)
+- [Dokumen Spesifikasi Kebutuhan Perangkat Lunak (SKPL)](./docs/SKPL-SIM-Kos.pdf)
 
-## Fitur Utama per Aktor (RBAC)
+## Fitur prototipe
 
-- **Pengelola Kos**
-  - Dasbor ringkasan okupansi, pendapatan berjalan, tunggakan, dan aduan terbuka.
-  - Manajemen unit kamar berbasis status (`Kosong`, `Terisi`, `Perbaikan`) serta fitur **Pindah Kamar** untuk kontrak aktif.
-  - Verifikasi bukti transfer penghuni (terima cicilan/lunas atau tolak dengan alasan) & pengingat tunggakan.
-  - Penanganan tiket pengaduan fasilitas penghuni.
-- **Pemilik Kos**
-  - Pemantauan performa bisnis melalui grafik pendapatan 6 bulan dan laporan operasional (PDF/Excel).
-  - Pengaturan tarif dasar tipe kamar dan manajemen akun pengelola.
-- **Penghuni Kos**
-  - **Beranda:** Informasi kamar aktif, ringkasan tagihan berjalan, dan status aduan terakhir.
-  - **Tagihan Saya:** Rincian nominal pokok, cicilan masuk, sisa tagihan, serta unggah bukti pembayaran.
-  - **Riwayat Pembayaran:** Log transaksi penyetoran, status verifikasi, unggah ulang bukti ditolak, dan unduh kuitansi PDF.
-  - **Pengaduan:** Pelaporan kerusakan fasilitas beserta pelacakan progres perbaikan.
+| Aktor | Fungsi yang dapat diperagakan |
+| --- | --- |
+| Pemilik | Dasbor okupansi, pendapatan terverifikasi, tunggakan, dan ringkasan laporan operasional. |
+| Pengelola | Filter dan detail kamar, simulasi penempatan penghuni, pemindahan kamar, verifikasi pembayaran penuh atau sebagian, pemantauan tunggakan, dan penyelesaian pengaduan. |
+| Penghuni | Informasi hunian aktif, rincian dan progres tagihan, simulasi pengajuan pembayaran, riwayat verifikasi, serta pengajuan dan pemantauan pengaduan. |
 
-## Struktur Proyek
+Prototipe mendukung validasi nominal pembayaran, pembaruan data antar-mode aktor, penyimpanan lokal melalui `localStorage`, dan tombol **Reset Demo**. Antarmuka responsif menggunakan HTML5, Tailwind CSS, JavaScript, dan ikon SVG.
+
+## Cara menjalankan
+
+1. Buka tautan demo atau jalankan `index.html` melalui peramban.
+2. Pilih mode aktor pada bagian atas aplikasi.
+3. Gunakan **Reset Demo** untuk mengembalikan data contoh ke kondisi awal.
+
+Koneksi internet diperlukan untuk memuat aset eksternal, termasuk Tailwind CSS CDN dan font Inter.
+
+## Batasan
+
+Aplikasi ini merupakan prototipe akademik, bukan sistem produksi. Data yang digunakan adalah data contoh dan perubahan disimpan secara lokal pada peramban. Pemilih mode aktor mensimulasikan peran, bukan autentikasi atau otorisasi server. Basis data server, kontrak lengkap, penerbitan tagihan terjadwal, unggah berkas nyata, pengubahan tarif, ekspor PDF/Excel, kuitansi, dan pengiriman WhatsApp belum menjadi layanan nyata. Grafik pendapatan historis menggunakan data contoh.
+
+## Struktur proyek
 
 ```text
 sim-kos/
-├── index.html          # Prototipe antarmuka interaktif (HTML5, Tailwind CSS, Vanilla JS)
-├── README.md           # Dokumentasi proyek
-└── docs/               # Dokumen SKPL & pemodelan diagram UML# SIM-Kos — Sistem Informasi Manajemen Kos
+├── index.html
+├── README.md
+└── docs/
+    └── SKPL-SIM-Kos.pdf
+```
